@@ -51,14 +51,70 @@ def load_credentials() -> tuple[str, str]:
     return values["API_KEY"], values["TOTP_SECRET"]
 
 
-def get_account_data() -> tuple[dict, dict]:
+def get_index_data(groww: GrowwAPI) -> dict:
+    instruments = (
+        ("NIFTY 50", "NSE_NIFTY"),
+        ("SENSEX", "BSE_SENSEX"),
+        ("NIFTY BANK", "NSE_BANKNIFTY"),
+    )
+    symbols = tuple(symbol for _, symbol in instruments)
+    try:
+        ltp = groww.get_ltp(
+            segment=groww.SEGMENT_CASH,
+            exchange_trading_symbols=symbols,
+        )
+    except (BaseGrowwException, RequestException, ValueError) as exc:
+        app.logger.warning(
+            "Index LTP data unavailable (%s): %s",
+            type(exc).__name__,
+            getattr(exc, "msg", str(exc)),
+        )
+        ltp = {}
+
+    try:
+        ohlc = groww.get_ohlc(
+            segment=groww.SEGMENT_CASH,
+            exchange_trading_symbols=symbols,
+        )
+    except (BaseGrowwException, RequestException, ValueError) as exc:
+        app.logger.warning(
+            "Index OHLC data unavailable (%s): %s",
+            type(exc).__name__,
+            getattr(exc, "msg", str(exc)),
+        )
+        ohlc = {}
+
+    index_data = {}
+    for name, symbol in instruments:
+        last_price = ltp.get(symbol)
+        snapshot = ohlc.get(symbol, {})
+        previous_close = snapshot.get("close")
+        change = None
+        change_percent = None
+        if last_price is not None and previous_close not in (None, 0):
+            change = float(last_price) - float(previous_close)
+            change_percent = (change / float(previous_close)) * 100
+        index_data[name] = {
+            "last_price": last_price,
+            "open": snapshot.get("open"),
+            "high": snapshot.get("high"),
+            "low": snapshot.get("low"),
+            "previous_close": previous_close,
+            "change": change,
+            "change_percent": change_percent,
+        }
+    return index_data
+
+
+def get_account_data() -> tuple[dict, dict, dict]:
     api_key, totp_secret = load_credentials()
     totp = pyotp.TOTP(totp_secret).now()
     access_token = GrowwAPI.get_access_token(api_key=api_key, totp=totp)
     groww = GrowwAPI(access_token)
     profile = groww.get_user_profile()
     funds = groww.get_available_margin_details()
-    return profile, funds
+    indices = get_index_data(groww)
+    return profile, funds, indices
 
 
 @app.after_request
@@ -75,11 +131,15 @@ def index():
 @app.post("/connect")
 def connect():
     try:
-        profile, funds = get_account_data()
+        profile, funds, indices = get_account_data()
     except CredentialsError as exc:
         return render_template("index.html", error=str(exc)), 400
     except (BaseGrowwException, RequestException, ValueError) as exc:
-        app.logger.warning("Groww connection failed (%s)", type(exc).__name__)
+        app.logger.warning(
+            "Groww connection failed (%s): %s",
+            type(exc).__name__,
+            getattr(exc, "msg", str(exc)),
+        )
         return render_template(
             "index.html",
             error=(
@@ -88,7 +148,12 @@ def connect():
             ),
         ), 502
 
-    return render_template("index.html", profile=profile, funds=funds)
+    return render_template(
+        "index.html",
+        profile=profile,
+        funds=funds,
+        indices=indices,
+    )
 
 
 if __name__ == "__main__":

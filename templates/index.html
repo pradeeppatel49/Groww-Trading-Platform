@@ -25,6 +25,36 @@
 
     {% if profile and funds %}
     <section class="section">
+      <h2>Market indices</h2>
+      <div class="grid index-grid">
+        {% for name, index in indices.items() %}
+        <article class="card index-card">
+          <div class="index-heading">
+            <span class="label">{{ name }}</span>
+            {% if index.change is not none %}
+            <span class="change {{ 'positive' if index.change >= 0 else 'negative' }}">
+              {{ "+" if index.change >= 0 else "" }}{{ "%.2f" | format(index.change) }}
+              ({{ "+" if index.change_percent >= 0 else "" }}{{ "%.2f" | format(index.change_percent) }}%)
+            </span>
+            {% endif %}
+          </div>
+          <strong class="index-value">
+            {{ "₹%.2f" | format(index.last_price | float) if index.last_price is not none else "—" }}
+          </strong>
+          {% if index.last_price is none %}
+          <p class="index-unavailable">Live data unavailable for this API subscription.</p>
+          {% endif %}
+          <div class="index-details">
+            <span>Open <b>{{ "%.2f" | format(index.open | float) if index.open is not none else "—" }}</b></span>
+            <span>High <b>{{ "%.2f" | format(index.high | float) if index.high is not none else "—" }}</b></span>
+            <span>Low <b>{{ "%.2f" | format(index.low | float) if index.low is not none else "—" }}</b></span>
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section class="section">
       <h2>Account profile</h2>
       <div class="grid profile-grid">
         <article class="card">

@@ -39,7 +39,7 @@ If PowerShell prevents environment activation, run the environment's Python dire
 
 Open [http://127.0.0.1:5000](http://127.0.0.1:5000) and select **Connect to Groww**. The app binds to the local computer only. It creates a fresh TOTP for each connection and keeps the access token in memory only for that request.
 
-The dashboard displays profile permissions, active segments, and available margin details returned by Groww. If connection fails, confirm the credential labels and values, your system clock, and that your Groww API subscription is active.
+The dashboard displays profile permissions, active segments, available margin details, and live snapshots for NIFTY 50, SENSEX and NIFTY BANK. If connection fails, confirm the credential labels and values, your system clock, and that your Groww API subscription is active.
 
 ## Development
 
