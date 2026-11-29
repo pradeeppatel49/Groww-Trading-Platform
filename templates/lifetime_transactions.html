@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lifetime history · Groww dashboard</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <main class="page">
+    <header class="header">
+      <div>
+        <p class="eyebrow">PERSONAL ACCOUNT</p>
+        <h1>Lifetime transaction history</h1>
+        <p class="subtitle">Your imported stock and F&amp;O trade records, stored on this computer.</p>
+      </div>
+      <nav class="header-actions" aria-label="Transaction history navigation">
+        <a class="button button-secondary" href="{{ url_for('transactions') }}">Today's orders</a>
+        <a class="button" href="{{ url_for('index') }}">Back to dashboard</a>
+      </nav>
+    </header>
+
+    <section class="history-note">
+      Groww's API only provides current-day orders. Import your Groww trade-history CSV here to
+      build lifetime history. Only trades present in the files you import will be shown.
+      Imported CSV contents are stored locally in this project's instance folder.
+    </section>
+
+    {% if message %}
+    <section class="notice success" role="status">{{ message }}</section>
+    {% endif %}
+    {% if error %}
+    <section class="notice error" role="alert">{{ error }}</section>
+    {% endif %}
+
+    <section class="section import-section">
+      <h2>Import trade-history CSV</h2>
+      <form class="import-form" action="{{ url_for('lifetime_transactions') }}" method="post" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label for="history-file">Choose a CSV file (maximum 5 MB)</label>
+        <div class="import-controls">
+          <input id="history-file" name="file" type="file" accept=".csv,text/csv" required>
+          <button type="submit">Import CSV</button>
+        </div>
+      </form>
+      <details class="csv-help">
+        <summary>Required columns and accepted values</summary>
+        <p>Required: trade date/time, trading symbol, segment, buy/sell side, quantity and price. Common Groww header names such as <code>Trade Date</code>, <code>Symbol</code>, <code>Buy/Sell</code>, <code>Qty</code> and <code>Trade Price</code> are recognized.</p>
+        <p>Segment values must identify <code>CASH</code> (stocks) or <code>FNO</code> (F&amp;O). For a template, use:</p>
+        <code class="csv-header">trade_date_time,trading_symbol,segment,transaction_type,quantity,price,exchange,product,trade_status,groww_trade_id,exchange_trade_id,groww_order_id</code>
+      </details>
+    </section>
+
+    <section class="section">
+      <div class="table-heading">
+        <h2>Imported trades</h2>
+        <span class="currency">{{ total }} trades</span>
+      </div>
+      {% if trades %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Trade date / time</th>
+              <th>Instrument</th>
+              <th>Segment</th>
+              <th>Side</th>
+              <th class="numeric">Quantity</th>
+              <th class="numeric">Price</th>
+              <th>Exchange</th>
+              <th>Status</th>
+              <th>Trade ID</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for trade in trades %}
+            <tr>
+              <td>{{ trade.get("trade_date_time", "—") }}</td>
+              <td class="symbol-cell">
+                <strong>{{ trade.get("trading_symbol", "—") }}</strong>
+                <small>{{ trade.get("product") or "—" }}</small>
+              </td>
+              <td><span class="segment-tag">{{ "F&O" if trade.get("segment") == "FNO" else "Stocks" }}</span></td>
+              <td class="{{ 'positive' if trade.get('transaction_type') == 'BUY' else 'negative' }}">
+                {{ trade.get("transaction_type", "—") }}
+              </td>
+              <td class="numeric">{{ trade.get("quantity", "—") }}</td>
+              <td class="numeric">₹{{ "%.2f" | format(trade.get("price", 0) | float) }}</td>
+              <td>{{ trade.get("exchange") or "—" }}</td>
+              <td>{{ trade.get("trade_status") or "—" }}</td>
+              <td>{{ trade.get("exchange_trade_id") or trade.get("groww_trade_id") or "—" }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="empty-state compact-empty">
+        <h2>No imported trades yet</h2>
+        <p>Import one or more Groww trade-history CSV files to populate this page.</p>
+      </div>
+      {% endif %}
+
+      {% if total_pages > 1 %}
+      <nav class="pagination" aria-label="History pages">
+        {% if page > 1 %}
+        <a class="button button-secondary" href="{{ url_for('lifetime_transactions', page=page - 1) }}">Previous</a>
+        {% else %}
+        <span></span>
+        {% endif %}
+        <span>Page {{ page }} of {{ total_pages }}</span>
+        {% if page < total_pages %}
+        <a class="button button-secondary" href="{{ url_for('lifetime_transactions', page=page + 1) }}">Next</a>
+        {% else %}
+        <span></span>
+        {% endif %}
+      </nav>
+      {% endif %}
+    </section>
+
+    <footer>Read-only imported history. CSV files are processed locally and are not sent to Groww.</footer>
+  </main>
+</body>
+</html>

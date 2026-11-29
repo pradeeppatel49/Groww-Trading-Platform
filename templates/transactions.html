@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Transactions · Groww dashboard</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <main class="page">
+    <header class="header">
+      <div>
+        <p class="eyebrow">PERSONAL ACCOUNT</p>
+        <h1>Transactions</h1>
+        <p class="subtitle">Today's orders across stocks (CASH) and F&amp;O.</p>
+      </div>
+      <nav class="header-actions" aria-label="Transaction history navigation">
+        <a class="button button-secondary" href="{{ url_for('lifetime_transactions') }}">Lifetime history</a>
+        <a class="button" href="{{ url_for('index') }}">Back to dashboard</a>
+      </nav>
+    </header>
+
+    <p class="history-note">
+      Groww's order-list API returns orders placed during the current trading day.
+      This page includes open, pending, partially filled, completed and rejected orders.
+    </p>
+
+    {% if error %}
+    <section class="notice error" role="alert">{{ error }}</section>
+    {% elif orders %}
+    <section class="section">
+      <div class="table-heading">
+        <h2>Order history</h2>
+        <span class="currency">{{ orders | length }} orders</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Date / time</th>
+              <th>Instrument</th>
+              <th>Segment</th>
+              <th>Side</th>
+              <th>Status</th>
+              <th class="numeric">Filled / qty</th>
+              <th class="numeric">Avg. fill price</th>
+              <th>Exchange</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for order in orders %}
+            <tr>
+              <td>{{ order.get("trade_date") or order.get("created_at") or order.get("exchange_time") or "—" }}</td>
+              <td class="symbol-cell">
+                <strong>{{ order.get("trading_symbol", "—") }}</strong>
+                <small>{{ order.get("product", "—") }} · {{ order.get("order_type", "—") }}</small>
+              </td>
+              <td><span class="segment-tag">{{ "F&O" if order.get("segment") == "FNO" else "Stocks" if order.get("segment") == "CASH" else order.get("segment", "—") }}</span></td>
+              <td class="{{ 'positive' if order.get('transaction_type') == 'BUY' else 'negative' }}">
+                {{ order.get("transaction_type", "—") }}
+              </td>
+              <td>{{ order.get("order_status", "—") }}</td>
+              <td class="numeric">{{ order.get("filled_quantity", 0) }} / {{ order.get("quantity", "—") }}</td>
+              <td class="numeric">
+                {% if order.get("average_fill_price") is not none %}
+                ₹{{ "%.2f" | format(order.get("average_fill_price") | float) }}
+                {% else %}—{% endif %}
+              </td>
+              <td>{{ order.get("exchange", "—") }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+    {% else %}
+    <section class="empty-state">
+      <div class="lock-icon" aria-hidden="true">◎</div>
+      <h2>No orders found for today</h2>
+      <p>When Groww returns orders for the current trading day, they will appear here.</p>
+    </section>
+    {% endif %}
+
+    <footer>Read-only history from Groww. This page cannot place, modify or cancel orders.</footer>
+  </main>
+</body>
+</html>

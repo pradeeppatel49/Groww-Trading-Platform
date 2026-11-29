@@ -14,9 +14,13 @@
         <h1>Groww dashboard</h1>
         <p class="subtitle">A private, read-only view of your account and available funds.</p>
       </div>
-      <form action="{{ url_for('connect') }}" method="post">
-        <button type="submit">Connect to Groww</button>
-      </form>
+      <nav class="header-actions" aria-label="Dashboard actions">
+        <a class="button button-secondary" href="{{ url_for('transactions') }}">View transactions</a>
+        <a class="button button-secondary" href="{{ url_for('lifetime_transactions') }}">Lifetime history</a>
+        <form action="{{ url_for('connect') }}" method="post">
+          <button type="submit">Connect to Groww</button>
+        </form>
+      </nav>
     </header>
 
     {% if error %}

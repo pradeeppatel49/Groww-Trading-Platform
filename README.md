@@ -39,7 +39,16 @@ If PowerShell prevents environment activation, run the environment's Python dire
 
 Open [http://127.0.0.1:5000](http://127.0.0.1:5000) and select **Connect to Groww**. The app binds to the local computer only. It creates a fresh TOTP for each connection and keeps the access token in memory only for that request.
 
-The dashboard displays profile permissions, active segments, available margin details, and live snapshots for NIFTY 50, SENSEX and NIFTY BANK. If connection fails, confirm the credential labels and values, your system clock, and that your Groww API subscription is active.
+The dashboard displays profile permissions, active segments, available margin details, and live snapshots for NIFTY 50, SENSEX and NIFTY BANK. **View transactions** opens a read-only page for the current day's CASH (stocks) and FNO orders, including their status and fill details. **Lifetime history** lets you import Groww trade-history CSVs, which are stored locally in the ignored `instance/` folder. Groww's order-list API only provides current-day orders, so the lifetime page includes only records present in the CSV files you import.
+
+The CSV importer accepts a UTF-8 CSV with headers for trade date/time, trading symbol, segment, side (BUY/SELL), quantity and price. For example:
+
+```csv
+trade_date_time,trading_symbol,segment,transaction_type,quantity,price,exchange,product,trade_status,groww_trade_id,exchange_trade_id,groww_order_id
+2026-11-29T10:15:00,NIFTY26DEC25000CE,FNO,BUY,25,120.50,NSE,MIS,EXECUTED,,EXCHANGE_TRADE_ID,ORDER_ID
+```
+
+Re-imported rows with a trade identifier are skipped as duplicates. CSV files are parsed locally, are limited to 5 MB each, and are not sent to Groww.
 
 ## Development
 
