@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Groww Account Dashboard</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <main class="page">
+    <header class="header">
+      <div>
+        <p class="eyebrow">PERSONAL ACCOUNT</p>
+        <h1>Groww dashboard</h1>
+        <p class="subtitle">A private, read-only view of your account and available funds.</p>
+      </div>
+      <form action="{{ url_for('connect') }}" method="post">
+        <button type="submit">Connect to Groww</button>
+      </form>
+    </header>
+
+    {% if error %}
+    <section class="notice error" role="alert">{{ error }}</section>
+    {% endif %}
+
+    {% if profile and funds %}
+    <section class="section">
+      <h2>Account profile</h2>
+      <div class="grid profile-grid">
+        <article class="card">
+          <span class="label">Client code (UCC)</span>
+          <strong>{{ profile.get("ucc", "—") }}</strong>
+        </article>
+        <article class="card">
+          <span class="label">NSE access</span>
+          <strong>{{ "Enabled" if profile.get("nse_enabled") else "Disabled" }}</strong>
+        </article>
+        <article class="card">
+          <span class="label">BSE access</span>
+          <strong>{{ "Enabled" if profile.get("bse_enabled") else "Disabled" }}</strong>
+        </article>
+        <article class="card">
+          <span class="label">Active segments</span>
+          <strong>{{ profile.get("active_segments", []) | join(", ") or "—" }}</strong>
+        </article>
+        <article class="card">
+          <span class="label">DDPI authorization</span>
+          <strong>{{ "Enabled" if profile.get("ddpi_enabled") else "Disabled" }}</strong>
+        </article>
+      </div>
+    </section>
+
+    <section class="section">
+      <h2>Available funds <span class="currency">INR</span></h2>
+      <div class="grid funds-grid">
+        <article class="card highlight">
+          <span class="label">Clear cash</span>
+          <strong>₹{{ "%.2f" | format(funds.get("clear_cash", 0) | float) }}</strong>
+        </article>
+        <article class="card">
+          <span class="label">Net margin used</span>
+          <strong>₹{{ "%.2f" | format(funds.get("net_margin_used", 0) | float) }}</strong>
+        </article>
+        <article class="card">
+          <span class="label">Collateral available</span>
+          <strong>₹{{ "%.2f" | format(funds.get("collateral_available", 0) | float) }}</strong>
+        </article>
+        <article class="card">
+          <span class="label">Brokerage and charges</span>
+          <strong>₹{{ "%.2f" | format(funds.get("brokerage_and_charges", 0) | float) }}</strong>
+        </article>
+      </div>
+      <div class="grid detail-grid">
+        <article class="card">
+          <h3>Equity</h3>
+          <p>CNC available <strong>₹{{ "%.2f" | format(funds.get("equity_margin_details", {}).get("cnc_balance_available", 0) | float) }}</strong></p>
+          <p>MIS available <strong>₹{{ "%.2f" | format(funds.get("equity_margin_details", {}).get("mis_balance_available", 0) | float) }}</strong></p>
+        </article>
+        <article class="card">
+          <h3>F&amp;O</h3>
+          <p>Futures available <strong>₹{{ "%.2f" | format(funds.get("fno_margin_details", {}).get("future_balance_available", 0) | float) }}</strong></p>
+          <p>Options buy available <strong>₹{{ "%.2f" | format(funds.get("fno_margin_details", {}).get("option_buy_balance_available", 0) | float) }}</strong></p>
+          <p>Options sell available <strong>₹{{ "%.2f" | format(funds.get("fno_margin_details", {}).get("option_sell_balance_available", 0) | float) }}</strong></p>
+        </article>
+      </div>
+    </section>
+    {% else %}
+    <section class="empty-state">
+      <div class="lock-icon" aria-hidden="true">◎</div>
+      <h2>Your account details will appear here</h2>
+      <p>Connect securely with your local TOTP credentials to load your profile and funds.</p>
+      <p class="small">This dashboard only reads account information. It cannot place orders.</p>
+    </section>
+    {% endif %}
+
+    <footer>Credentials stay in your local keys.txt file. Account responses are not cached by the browser.</footer>
+  </main>
+</body>
+</html>
