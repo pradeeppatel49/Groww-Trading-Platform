@@ -23,6 +23,8 @@ CSRF_TOKEN = secrets.token_urlsafe(32)
 ORDER_PAGE_SIZE = 25
 HISTORY_PAGE_SIZE = 100
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
+QUOTE_BATCH_SIZE = 50
+CONSTITUENTS_PATH = Path(__file__).resolve().parent / "data" / "index_constituents.json"
 app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD_BYTES + 64 * 1024
 
 CSV_COLUMN_ALIASES = {
@@ -178,6 +180,114 @@ def get_index_data(groww: GrowwAPI) -> dict:
             "change_percent": change_percent,
         }
     return index_data
+
+
+def load_constituents() -> dict:
+    data = json.loads(CONSTITUENTS_PATH.read_text(encoding="utf-8"))
+    companies = data.get("companies")
+    sensex_symbols = data.get("sensex_symbols")
+    symbols = {company["symbol"] for company in companies}
+    sensex_symbol_set = set(sensex_symbols)
+    if (
+        len(companies) != 50
+        or len(symbols) != 50
+        or len(sensex_symbols) != 30
+        or not sensex_symbol_set.issubset(symbols)
+    ):
+        raise ValueError("The local index constituent list is incomplete or invalid.")
+
+    return {
+        "roster_as_of": data["roster_as_of"],
+        "nifty50_source": data["nifty50_source"],
+        "sensex_source": data["sensex_source"],
+        "nifty50": [
+            {**company, "exchange": "NSE"} for company in companies
+        ],
+        "sensex": [
+            {**company, "exchange": "BSE"}
+            for company in companies
+            if company["symbol"] in sensex_symbol_set
+        ],
+    }
+
+
+def fetch_batched_market_data(groww: GrowwAPI, method_name: str, symbols: list[str]):
+    method = getattr(groww, method_name)
+    market_data = {}
+    errors = []
+    for offset in range(0, len(symbols), QUOTE_BATCH_SIZE):
+        batch = tuple(symbols[offset : offset + QUOTE_BATCH_SIZE])
+        try:
+            response = method(
+                segment=groww.SEGMENT_CASH,
+                exchange_trading_symbols=batch,
+            )
+        except (BaseGrowwException, RequestException, ValueError) as exc:
+            message = getattr(exc, "msg", str(exc))
+            app.logger.warning(
+                "Constituent %s unavailable (%s): %s",
+                method_name,
+                type(exc).__name__,
+                message,
+            )
+            errors.append(message)
+            continue
+        if not isinstance(response, dict):
+            raise ValueError(f"Groww returned invalid {method_name} market data.")
+        market_data.update(response)
+    return market_data, errors
+
+
+def get_constituent_market_data(
+    groww: GrowwAPI, constituents: dict, selected_index: str
+) -> dict:
+    if selected_index not in {"nifty50", "sensex"}:
+        raise ValueError("Select either NIFTY 50 or SENSEX.")
+
+    companies = constituents[selected_index]
+    symbols = [
+        f"{company['exchange']}_{company['symbol']}" for company in companies
+    ]
+    ltp, ltp_errors = fetch_batched_market_data(groww, "get_ltp", symbols)
+    ohlc, ohlc_errors = fetch_batched_market_data(groww, "get_ohlc", symbols)
+
+    for company in companies:
+        quote_symbol = f"{company['exchange']}_{company['symbol']}"
+        last_price = ltp.get(quote_symbol)
+        day_data = ohlc.get(quote_symbol, {})
+        previous_close = day_data.get("close")
+        change = None
+        change_percent = None
+        if last_price is not None and previous_close not in (None, 0):
+            change = float(last_price) - float(previous_close)
+            change_percent = change / float(previous_close) * 100
+        company.update(
+            {
+                "last_price": last_price,
+                "open": day_data.get("open"),
+                "high": day_data.get("high"),
+                "low": day_data.get("low"),
+                "previous_close": previous_close,
+                "change": change,
+                "change_percent": change_percent,
+            }
+        )
+
+    errors = ltp_errors + ohlc_errors
+    return {
+        **constituents,
+        "selected_index": selected_index,
+        "market_data_error": (
+            "Groww did not return market data. Confirm your API subscription "
+            "includes live market-data access."
+            if errors
+            else (
+                "Groww returned no price quotes for these constituents."
+                if not ltp
+                else None
+            )
+        ),
+    }
 
 
 def create_groww_client() -> GrowwAPI:
@@ -514,6 +624,61 @@ def transactions():
         ), 502
 
     return render_template("transactions.html", orders=orders)
+
+
+@app.get("/market")
+def market():
+    selected_index = request.args.get("index", "nifty50")
+    if selected_index not in {"nifty50", "sensex"}:
+        return render_template(
+            "market.html",
+            market_error="Select either NIFTY 50 or SENSEX.",
+            roster={},
+            selected_index="nifty50",
+        ), 400
+
+    try:
+        constituents = load_constituents()
+    except (OSError, KeyError, TypeError, ValueError) as exc:
+        app.logger.error("Could not load index constituents: %s", exc)
+        return render_template(
+            "market.html",
+            market_error="Could not load the index company lists.",
+            roster={},
+            selected_index=selected_index,
+        ), 500
+
+    try:
+        groww = create_groww_client()
+        roster = get_constituent_market_data(
+            groww,
+            constituents,
+            selected_index,
+        )
+        market_error = roster.pop("market_data_error")
+    except CredentialsError as exc:
+        roster = constituents
+        roster["selected_index"] = selected_index
+        market_error = str(exc)
+    except (BaseGrowwException, RequestException, ValueError) as exc:
+        app.logger.warning(
+            "Could not load constituent market data (%s): %s",
+            type(exc).__name__,
+            getattr(exc, "msg", str(exc)),
+        )
+        roster = constituents
+        roster["selected_index"] = selected_index
+        market_error = (
+            "Could not connect to Groww for quotes. Check the credentials and "
+            "market-data API access."
+        )
+
+    return render_template(
+        "market.html",
+        roster=roster,
+        market_error=market_error,
+        selected_index=selected_index,
+    )
 
 
 def render_lifetime_history(*, message=None, error=None, status=200):

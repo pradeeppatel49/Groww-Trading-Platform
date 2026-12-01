@@ -9,12 +9,23 @@
 <body>
   <main class="page">
     <header class="header">
-      <div>
-        <p class="eyebrow">PERSONAL ACCOUNT</p>
-        <h1>Transactions</h1>
-        <p class="subtitle">Today's orders across stocks (CASH) and F&amp;O.</p>
+      <div class="brand-heading">
+        <a class="brand" href="{{ url_for('index') }}" aria-label="Groww dashboard home">
+          <svg class="brand-logo" viewBox="0 0 44 44" role="img" aria-label="Groww">
+            <rect width="44" height="44" rx="12" fill="#00a868"/>
+            <path d="M10 29.5 17.2 22l5.1 5.1 11.4-12" fill="none" stroke="#fff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M27.2 15h6.5v6.5" fill="none" stroke="#fff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span class="brand-name">groww</span>
+        </a>
+        <div>
+          <p class="eyebrow">PERSONAL ACCOUNT</p>
+          <h1>Transactions</h1>
+          <p class="subtitle">Today's orders across stocks (CASH) and F&amp;O.</p>
+        </div>
       </div>
       <nav class="header-actions" aria-label="Transaction history navigation">
+        <a class="button button-secondary" href="{{ url_for('market') }}">Index companies</a>
         <a class="button button-secondary" href="{{ url_for('lifetime_transactions') }}">Lifetime history</a>
         <a class="button" href="{{ url_for('index') }}">Back to dashboard</a>
       </nav>

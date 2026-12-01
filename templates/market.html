@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Index companies · Groww dashboard</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+{% macro company_card(company) %}
+<article class="card company-card">
+  <div class="company-card-heading">
+    <span class="company-icon" aria-hidden="true">
+      {{ company.symbol[:2] }}
+      <img
+        src="https://www.google.com/s2/favicons?domain={{ company.logo_domain }}&amp;sz=128"
+        alt="{{ company.company }} logo"
+        loading="lazy"
+        onerror="this.hidden=true">
+    </span>
+    <span class="segment-tag">{{ company.exchange }}</span>
+  </div>
+  <div class="company-identity">
+    <h3 title="{{ company.company }}">{{ company.company }}</h3>
+    <p title="{{ company.industry }}">{{ company.symbol }} <span aria-hidden="true">·</span> {{ company.industry }}</p>
+  </div>
+  <div class="company-price-row">
+    <strong class="company-price">
+      {{ "₹%.2f" | format(company.last_price | float) if company.get("last_price") is not none else "—" }}
+    </strong>
+    {% if company.get("change") is not none %}
+    <span class="change {{ 'positive' if company.change >= 0 else 'negative' }}">
+      {{ "+" if company.change >= 0 else "" }}{{ "%.2f" | format(company.change_percent) }}%
+    </span>
+    {% else %}
+    <span class="change-muted">Change —</span>
+    {% endif %}
+  </div>
+  <div class="company-metrics">
+    <span>Open <b>{{ "%.2f" | format(company.open | float) if company.get("open") is not none else "—" }}</b></span>
+    <span>High <b>{{ "%.2f" | format(company.high | float) if company.get("high") is not none else "—" }}</b></span>
+    <span>Low <b>{{ "%.2f" | format(company.low | float) if company.get("low") is not none else "—" }}</b></span>
+    <span>Prev. close <b>{{ "%.2f" | format(company.previous_close | float) if company.get("previous_close") is not none else "—" }}</b></span>
+  </div>
+</article>
+{% endmacro %}
+<body>
+  <main class="page page-wide">
+    <header class="header">
+      <div class="brand-heading">
+        <a class="brand" href="{{ url_for('index') }}" aria-label="Groww dashboard home">
+          <svg class="brand-logo" viewBox="0 0 44 44" role="img" aria-label="Groww">
+            <rect width="44" height="44" rx="12" fill="#00a868"/>
+            <path d="M10 29.5 17.2 22l5.1 5.1 11.4-12" fill="none" stroke="#fff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M27.2 15h6.5v6.5" fill="none" stroke="#fff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span class="brand-name">groww</span>
+        </a>
+        <div>
+          <p class="eyebrow">MARKET WATCH</p>
+          <h1>Index companies</h1>
+          <p class="subtitle">Company details and market quotes from Groww.</p>
+        </div>
+      </div>
+      <nav class="header-actions" aria-label="Market page actions">
+        <a class="button button-secondary" href="{{ url_for('market', index=selected_index) }}">Refresh quotes</a>
+        <a class="button" href="{{ url_for('index') }}">Back to dashboard</a>
+      </nav>
+    </header>
+
+    <section class="market-controls">
+      <form action="{{ url_for('market') }}" method="get">
+        <label for="market-index">Choose an index</label>
+        <select id="market-index" name="index" onchange="this.form.submit()">
+          <option value="nifty50" {% if selected_index == "nifty50" %}selected{% endif %}>NIFTY 50</option>
+          <option value="sensex" {% if selected_index == "sensex" %}selected{% endif %}>SENSEX</option>
+        </select>
+      </form>
+      <span class="currency">{{ roster[selected_index] | length if roster else 0 }} companies</span>
+    </section>
+
+    {% if market_error %}
+    <section class="notice error" role="alert">{{ market_error }}</section>
+    {% endif %}
+    <section class="history-note">
+      Quotes are fetched from Groww when this page loads. Day change is calculated against the
+      previous close. Company roster is a local snapshot dated {{ roster.roster_as_of }};
+      check the exchange sources for membership updates.
+    </section>
+
+    {% if roster %}
+    <section class="section constituent-section">
+      <div class="table-heading">
+        <div>
+          <p class="eyebrow">{{ "NIFTY 50" if selected_index == "nifty50" else "SENSEX" }} CONSTITUENTS</p>
+          <h2>{{ "NIFTY 50" if selected_index == "nifty50" else "SENSEX" }}</h2>
+        </div>
+      </div>
+      {% set companies = roster[selected_index] %}
+      <div class="grid company-grid">
+        {% for company in companies %}
+        {{ company_card(company) }}
+        {% endfor %}
+      </div>
+    </section>
+
+    <footer>
+      Roster sources:
+      <a href="{{ roster.nifty50_source }}" target="_blank" rel="noopener noreferrer">NIFTY 50 official constituents</a>
+      and
+      <a href="{{ roster.sensex_source }}" target="_blank" rel="noopener noreferrer">BSE SENSEX constituents</a>.
+      Quotes are retrieved from Groww only.
+    </footer>
+    {% endif %}
+  </main>
+</body>
+</html>
